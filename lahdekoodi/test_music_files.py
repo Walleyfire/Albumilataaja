@@ -4,12 +4,36 @@ import tempfile
 import unittest
 import wave
 from unittest.mock import patch
-from music_files import youtube_identity,clean_title,publish_music
+from music_files import youtube_identity,youtube_genres,clean_genres,clean_title,publish_music
+from youtube_parallel import finalize_download
+import json
+import app
 from mutagen.wave import WAVE
 from mutagen.id3 import TIT2,TPE1,TXXX,TALB
 
 
 class MusicFileTests(unittest.TestCase):
+    def test_genres_are_normalized_and_video_categories_are_not_used(self):
+        self.assertEqual(clean_genres([' Rock ','rock','Alternative  Rock','',None,42]),['Rock','Alternative Rock'])
+        self.assertEqual(clean_genres('R&B/Soul'),['R&B/Soul'])
+        self.assertEqual(youtube_genres({'categories':['Music'],'tags':['metal'],'description':'#rock'}),[])
+        self.assertEqual(youtube_genres({'genre':'Rock','categories':['Music']}),['Rock'])
+        self.assertEqual(youtube_genres({'genres':['Pop','Dance'],'genre':'Music'}),['Pop','Dance'])
+    def test_new_file_keeps_only_title_artist_and_available_genres(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);source=root/'input.wav';self.audio(source)
+            published=publish_music(source,root/'music','Song',['Artist'],['Rock','rock',' Alternative Rock '])
+            self.assertEqual(published.name,'Artist - Song.wav')
+            tags=WAVE(published).tags
+            self.assertEqual(set(tags.keys()),{'TIT2','TPE1','TCON'})
+            self.assertEqual(tags['TCON'].text,['Rock','Alternative Rock'])
+    def test_youtube_finalization_reads_genre_from_track_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);stage=root/'stage';stage.mkdir();source=stage/'AAAAAAAAAAA.wav';self.audio(source)
+            (stage/'AAAAAAAAAAA.info.json').write_text(json.dumps({'title':'Artist - Song','genre':'Electronic'}))
+            command=app.command('https://youtu.be/AAAAAAAAAAA',root/'music','wav')
+            target=finalize_download(stage,{'id':'AAAAAAAAAAA','command':command},str(source))
+            self.assertEqual(WAVE(target).tags['TCON'].text,['Electronic'])
     def audio(self,path):
         with wave.open(str(path),'wb') as audio:
             audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(8000);audio.writeframes(b'\x00\x00'*800)

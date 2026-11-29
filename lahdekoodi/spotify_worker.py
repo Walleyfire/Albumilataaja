@@ -166,7 +166,7 @@ def install_audio_bridge():
                             if not source.is_relative_to(Path(temporary).resolve()) or context['folder'] is None:
                                 raise ValueError('Latauksen väliaikaista tiedostoa ei voitu vahvistaa.')
                             title,artists=spotify_identity(result[0])
-                            destination=publish_music(source,context['folder'],title,artists)
+                            destination=publish_music(source,context['folder'],title,artists,getattr(result[0],'genres',None))
                             result=(result[0],destination)
                         except Exception as error:
                             failed=True;emit_row(record,stage='error',error=str(error))

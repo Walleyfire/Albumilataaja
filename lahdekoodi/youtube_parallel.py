@@ -12,7 +12,7 @@ import threading
 from queue_progress import PROGRESS, TRACK_DONE, PARALLEL_PROGRESS
 from youtube_session import isolated_cookie_arguments, requires_youtube_auth
 from download_rows import row_event
-from music_files import youtube_identity,publish_music
+from music_files import youtube_identity,youtube_genres,publish_music
 
 NO_WINDOW=getattr(subprocess,'CREATE_NO_WINDOW',0)
 OUTPUT_LOCK=threading.Lock()
@@ -39,7 +39,7 @@ def finalize_download(temporary,task,filename):
     title,artists=youtube_identity(info,task.get('artist',''),task.get('title',''))
     task['title']=title;task['artist']=', '.join(artists)
     destination=Path(task['command'][task['command'].index('-P')+1])
-    return str(publish_music(source,destination,title,artists))
+    return str(publish_music(source,destination,title,artists,youtube_genres(info)))
 
 
 class Batch:

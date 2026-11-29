@@ -1,4 +1,4 @@
-"""Readable music filenames and title/artist-only tags for new downloads."""
+"""Readable music filenames and title, artist and optional genre tags."""
 import os
 import errno
 from pathlib import Path
@@ -52,21 +52,42 @@ def spotify_identity(song):
     return clean_title(song.name),[' '.join(str(value).split()) for value in (song.artists or []) if value] or ['Tuntematon artisti']
 
 
-def write_music_tags(path,title,artists):
+def clean_genres(values):
+    if isinstance(values,str):values=[values]
+    if not isinstance(values,(list,tuple)):return []
+    genres=[];seen=set()
+    for value in values:
+        if not isinstance(value,str):continue
+        value=' '.join(value.split())
+        if value and value.casefold() not in seen:
+            genres.append(value);seen.add(value.casefold())
+    return genres
+
+
+def youtube_genres(info):
+    # Video categories (e.g. "Music") and hashtags are not music genres.
+    return clean_genres(info.get('genres')) or clean_genres(info.get('genre'))
+
+
+def write_music_tags(path,title,artists,genres=None):
     from mutagen import File
-    from mutagen.id3 import ID3,TIT2,TPE1
+    from mutagen.id3 import ID3,TIT2,TPE1,TCON
     from mutagen.flac import FLAC
     from mutagen.mp4 import MP4
     audio=File(path)
     if audio is None:raise ValueError('Äänitiedostoa ei voitu avata metatietojen siistimistä varten.')
     if audio.tags is None:audio.add_tags()
     audio.tags.clear()
+    genres=clean_genres(genres)
     if isinstance(audio.tags,ID3):
         audio.tags.add(TIT2(encoding=3,text=title));audio.tags.add(TPE1(encoding=3,text=artists))
+        if genres:audio.tags.add(TCON(encoding=3,text=genres))
     elif isinstance(audio,MP4):
         audio.tags['\xa9nam']=[title];audio.tags['\xa9ART']=artists
+        if genres:audio.tags['\xa9gen']=genres
     else:
         audio.tags['title']=[title];audio.tags['artist']=artists
+        if genres:audio.tags['genre']=genres
     if isinstance(audio,FLAC):audio.clear_pictures()
     audio.save()
 
@@ -76,10 +97,10 @@ def filename_base(artist,title,limit=170):
     return text[:limit].rstrip(' .') or 'Tuntematon artisti - Tuntematon kappale'
 
 
-def publish_music(source,folder,title,artists):
+def publish_music(source,folder,title,artists,genres=None):
     """Tag privately, then publish a complete file without replacing existing music."""
     source=Path(source);folder=Path(folder).resolve();folder.mkdir(parents=True,exist_ok=True)
-    write_music_tags(source,title,artists)
+    write_music_tags(source,title,artists,genres)
     base=filename_base(', '.join(artists),title)
     with tempfile.NamedTemporaryFile(prefix='.albumilataaja-',suffix='.part',dir=folder,delete=False) as output:
         temporary=Path(output.name)
