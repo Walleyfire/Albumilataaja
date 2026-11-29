@@ -78,6 +78,7 @@ def install_updates(rows,folder,cancel,status=lambda message:None,http=requests)
             if cancel.is_set(): raise RuntimeError('Työkalupäivitys keskeytetty.')
             key=row['key']; spec=SPECS[key]
             if spec.get('managed'): raise ValueError('SpotDL päivitetään sovelluspäivityksen mukana.')
+            if newer(versions[key],row['latest']):raise ValueError('Asennettu '+spec['name']+' on tätä päivitystä uudempi. Tarkista päivitykset uudelleen.')
             asset=row['asset']; url=asset['browser_download_url']
             prefix='https://github.com/'+spec['repo']+'/releases/download/'
             if not isinstance(url,str) or not url.startswith(prefix): raise ValueError('Virheellinen työkalun latausosoite.')

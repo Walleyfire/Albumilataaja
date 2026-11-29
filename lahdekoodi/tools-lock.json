@@ -6,8 +6,8 @@
     "target": "yt-dlp.exe"
   },
   {
-    "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-11-24-02-40/ffmpeg-N-129259-gf66ae9bb85-win64-gpl.zip",
-    "sha256": "c45f774db194956aff5a8b7e7353ad13048b044ffbcceaaa40fedb8f4b4b6aef",
+    "url": "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/autobuild-2026-11-28-21-46/ffmpeg-N-129351-gcf5dd2e0b9-win64-gpl.zip",
+    "sha256": "6e5031d62f96ffc27cd3939a832df3b7528f1e0871e0f27d66ad012a421049d1",
     "filename": "ffmpeg.zip",
     "target": null
   },

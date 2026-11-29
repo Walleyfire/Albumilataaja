@@ -21,7 +21,7 @@ def verify(iscc,package,work):
     source=source.replace('DefaultGroupName=Albumilataaja','DefaultGroupName=Albumilataaja runtime probe')
     source=source.replace('SetupIconFile=app.ico','SetupIconFile='+str(Path(__file__).with_name('app.ico').resolve()))
     source=re.sub(r'\[Icons\].*?(?=\[Run\])','',source,flags=re.S)
-    source='\n'.join(line for line in source.splitlines() if not line.startswith('Source:') or '\\Albumilataaja.exe"' in line)
+    source='\n'.join(line for line in source.splitlines() if not line.startswith('Source:') or '\\Albumilataaja.exe"' in line or '\\tools-versions.json"' in line)
     source=source.replace('Flags: nowait; Check: IsUpdateMode',f'Parameters: "--runtime-self-test ""{result}"""; Flags: nowait; Check: IsUpdateMode')
     script=work/'probe.iss'; script.write_text(source,encoding='utf-8')
     subprocess.run([str(iscc),'/DPackageDir='+str(package),'/DOutputDirPath='+str(work),str(script)],check=True,stdout=subprocess.DEVNULL)

@@ -112,6 +112,8 @@ Valittavana ovat **FLAC**, **Opus**, **MP3** ja **M4A**. Muoto tallennetaan aset
 
 Paketit ladataan vain työkalujen omista virallisista GitHub-repositorioista. Niiden GitHubin ilmoittama SHA-256 tarkistetaan ja uudet ohjelmat käynnistetään versiotestiä varten ennen asennusta. Ilman tarkistussummaa päivitystä ei asenneta. Jos jokin valittu päivitys epäonnistuu, aiemmat työkalut palautetaan. **Keskeytä** voi perua latausvaiheen ennen asennusta.
 
+Albumilataajan asentaja säilyttää erikseen päivitetyn **yt-dlp:n**, **Denon** ja **FFmpegin / ffproben**, jos asennettu versio on paketin mukana tulevaa versiota uudempi. Myös versiotiedot säilyvät oikein sovelluspäivityksen ja uudelleenasennuksen jälkeen. Vanhempi tai puuttuva työkalu asennetaan paketista; FFmpeg ja ffprobe käsitellään aina parina. Sovelluksen omat lataustyökalut päivitetään normaalisti. Työkalupäivitin estää vanhentuneen päivitysvalinnan käyttämisen uudempaan asennettuun versioon. Portable-paketin käsin purkaminen olemassa olevien tiedostojen päälle korvaa tiedostot purkuohjelman sääntöjen mukaan; käytä asentajaa, jos haluat tämän versionvertailun.
+
 ## Albumilataajan päivitykset
 
 1. Sovellus tarkistaa uusimman vakaan GitHub-julkaisun käynnistyessään. Voit tarkistaa myös painikkeella **Tarkista päivitykset**.
@@ -167,4 +169,4 @@ Lähdekoodi on `lahdekoodi/`-kansiossa. Rakentaminen vaatii Windowsin, Python 3.
 
 Skripti asentaa Python-riippuvuudet, ajaa testit, lataa lukitut taustatyökalut ja tarkistaa niiden SHA-256:t. Se rakentaa taustatyökalut, sovelluksen, asentajan, portable-paketin ja tarkistussummat `dist/`-kansioon. Rakennuksessa käytetyt työkalut ovat tiedostossa `lahdekoodi/tools-lock.json`. Kolmansien osapuolten lisenssit ja lähteet on kuvattu tiedostossa [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.4`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.
+Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.5`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.

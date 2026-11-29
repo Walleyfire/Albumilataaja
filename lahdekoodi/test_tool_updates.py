@@ -28,6 +28,16 @@ def release(key,tag,payload=b'MZnew',name=None):
 
 
 class ToolUpdateTests(unittest.TestCase):
+    def test_stale_update_selection_cannot_downgrade_newer_installed_tool(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'yt-dlp.exe').write_bytes(b'MZcurrent')
+            (root/updates.VERSION_FILE).write_text(json.dumps({'yt-dlp':'2026.11.30'}))
+            class HTTP:
+                def get(self,*args,**kwargs):raise AssertionError('A downgrade must be refused before downloading')
+            with self.assertRaisesRegex(ValueError,'uudempi'):
+                updates.install_updates([release('yt-dlp','2026.11.23')],root,threading.Event(),http=HTTP())
+            self.assertEqual((root/'yt-dlp.exe').read_bytes(),b'MZcurrent')
+            self.assertEqual(updates.load_versions(root)['yt-dlp'],'2026.11.30')
     def test_bad_digest_or_binary_check_never_changes_installed_tools(self):
         for bad_digest in (True,False):
             with self.subTest(digest=bad_digest),tempfile.TemporaryDirectory() as directory:
