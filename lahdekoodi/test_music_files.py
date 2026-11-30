@@ -17,7 +17,7 @@ from mutagen.id3 import TIT2,TPE1,TXXX,TALB
 class MusicFileTests(unittest.TestCase):
     def test_numbered_folders_have_at_most_fifty_files_under_twenty_parallel_downloads(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);sources=[]
+            root=Path(directory).resolve();sources=[]
             for number in range(105):
                 source=root/(str(number)+'.wav');self.audio(source);sources.append(source)
             with ThreadPoolExecutor(max_workers=20) as pool:
@@ -27,7 +27,7 @@ class MusicFileTests(unittest.TestCase):
             self.assertTrue(all(WAVE(file).tags['TCON'].text==['Rock'] for file in files))
     def test_next_queue_fills_partial_folder_and_preserves_existing_music(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);folder=root/'music'/'001';folder.mkdir(parents=True)
+            root=Path(directory).resolve();folder=root/'music'/'001';folder.mkdir(parents=True)
             for number in range(48):(folder/(str(number)+'.MP3')).write_bytes(b'existing music')
             old=folder/'Artist - Song.wav';old.write_bytes(b'original user file')
             (folder/'cover.jpg').write_bytes(b'not music')
@@ -40,7 +40,7 @@ class MusicFileTests(unittest.TestCase):
             self.assertEqual(old.read_bytes(),b'original user file')
     def test_fifty_file_limit_is_shared_across_worker_processes(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);fixture=root/'fixture.wav';self.audio(fixture)
+            root=Path(directory).resolve();fixture=root/'fixture.wav';self.audio(fixture)
             script="""import sys,shutil
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
@@ -63,7 +63,7 @@ for i in range(18):
         self.assertEqual(youtube_genres({'genres':['Pop','Dance'],'genre':'Music'}),['Pop','Dance'])
     def test_new_file_keeps_only_title_artist_and_available_genres(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);source=root/'input.wav';self.audio(source)
+            root=Path(directory).resolve();source=root/'input.wav';self.audio(source)
             published=publish_music(source,root/'music','Song',['Artist'],['Rock','rock',' Alternative Rock '])
             self.assertEqual(published.name,'Artist - Song.wav')
             tags=WAVE(published).tags
@@ -71,7 +71,7 @@ for i in range(18):
             self.assertEqual(tags['TCON'].text,['Rock','Alternative Rock'])
     def test_youtube_finalization_reads_genre_from_track_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);stage=root/'stage';stage.mkdir();source=stage/'AAAAAAAAAAA.wav';self.audio(source)
+            root=Path(directory).resolve();stage=root/'stage';stage.mkdir();source=stage/'AAAAAAAAAAA.wav';self.audio(source)
             (stage/'AAAAAAAAAAA.info.json').write_text(json.dumps({'title':'Artist - Song','genre':'Electronic'}))
             command=app.command('https://youtu.be/AAAAAAAAAAA',root/'music','wav')
             target=finalize_download(stage,{'id':'AAAAAAAAAAA','command':command},str(source))
@@ -100,7 +100,7 @@ for i in range(18):
         self.assertEqual(clean_title('Song (2011 Remaster)'),'Song (2011 Remaster)')
     def test_new_file_has_readable_name_and_only_title_artist_tags(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);source=root/'input.wav';self.audio(source)
+            root=Path(directory).resolve();source=root/'input.wav';self.audio(source)
             published=publish_music(source,root/'music','Faded',['Alan Walker'])
             self.assertEqual(published.name,'Alan Walker - Faded.wav')
             tags=WAVE(published).tags
@@ -109,7 +109,7 @@ for i in range(18):
             self.assertFalse(list((root/'music').glob('*.part')))
     def test_concurrent_same_names_never_replace_existing_or_each_other(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);folder=root/'music';folder.mkdir()
+            root=Path(directory).resolve();folder=root/'music';folder.mkdir()
             existing=folder/'Artist - Song.wav';existing.write_bytes(b'original user file')
             sources=[]
             for number in range(5):
@@ -121,7 +121,7 @@ for i in range(18):
             self.assertEqual({path.name for path in paths},{f'Artist - Song ({number}).wav' for number in range(2,7)})
     def test_tagging_failure_publishes_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);source=root/'input.wav';self.audio(source)
+            root=Path(directory).resolve();source=root/'input.wav';self.audio(source)
             with patch('music_files.write_music_tags',side_effect=ValueError('tagging failed')):
                 with self.assertRaises(ValueError):publish_music(source,root/'music','Song',['Artist'],batch_size=50)
             self.assertFalse(list((root/'music').iterdir()))

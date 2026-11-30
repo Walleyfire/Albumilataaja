@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 import webbrowser
 import requests
 
-VERSION = '1.4.6'
+VERSION = '1.4.7'
 FLAT_LAYOUT = 'Suoraan tallennuskansioon'
 BATCH_LAYOUT = '50 kappaleen kansiot'
 REPOSITORY = 'Walleyfire/Albumilataaja'
