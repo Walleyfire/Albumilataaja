@@ -122,7 +122,7 @@ def build_interface(app,settings,preview=False):
     label(actions,'Muoto',width=52).pack(side='left')
     combo(actions,app.format,['flac','opus','mp3','m4a'],width=94).pack(side='left')
     label(actions,'Kansiomuoto',width=100).pack(side='left',padx=(18,0))
-    combo(actions,app.layout,['Albumi, Vuosi','Vuosi - Albumi','Suoraan tallennuskansioon'],width=210).pack(side='left')
+    combo(actions,app.layout,['Albumi, Vuosi','Vuosi - Albumi','Suoraan tallennuskansioon','50 kappaleen kansiot'],width=210).pack(side='left')
     app.stop_btn=button(actions,'Keskeytä',app.stop,width=104,height=40,state='disabled')
     app.stop_btn.pack(side='right')
     app.resume_btn=button(actions,'Jatka jonoa',app.resume_download,True,width=125,height=40,state='disabled')

@@ -168,8 +168,9 @@ class ParallelDownloadTests(unittest.TestCase):
             root=Path(directory); args=app.command('https://www.youtube.com/playlist?list=test',root,'flac')
             response=SimpleNamespace(returncode=0,stderr='',stdout=json.dumps({'entries':[{'id':'A'*11},{'id':'B'*11}]}))
             with patch.object(parallel.subprocess,'run',return_value=response) as engine:
-                tasks=parallel.prepare_tasks([{'command':args},{'command':args}],'',root,lambda line:None)
+                tasks=parallel.prepare_tasks([{'command':args,'batch_size':50},{'command':args,'batch_size':50}],'',root,lambda line:None)
             self.assertEqual([task['id'] for task in tasks],['A'*11,'B'*11])
+            self.assertTrue(all(task['batch_size']==50 for task in tasks))
             self.assertNotIn('--playlist-items',engine.call_args.args[0])
 
     def test_progress_aggregates_out_of_order_completions(self):

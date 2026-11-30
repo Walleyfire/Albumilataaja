@@ -39,7 +39,7 @@ def finalize_download(temporary,task,filename):
     title,artists=youtube_identity(info,task.get('artist',''),task.get('title',''))
     task['title']=title;task['artist']=', '.join(artists)
     destination=Path(task['command'][task['command'].index('-P')+1])
-    return str(publish_music(source,destination,title,artists,youtube_genres(info)))
+    return str(publish_music(source,destination,title,artists,youtube_genres(info),batch_size=task.get('batch_size')))
 
 
 class Batch:
@@ -196,7 +196,7 @@ def prepare_tasks(jobs,cookies,workspace,emit=output):
                 title,artists=youtube_identity(entry,job.get('artist') or entry.get('channel') or '',entry.get('title') or video)
                 tasks.append({'command':args,'id':video,'index':index,'archive':archive,
                               'title':title,'artist':', '.join(artists),
-                              'album':job.get('album','')})
+                              'album':job.get('album',''),'batch_size':job.get('batch_size')})
         except Exception as error:
             tasks.append({'error':str(error)})
     return tasks

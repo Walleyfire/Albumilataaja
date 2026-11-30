@@ -23,8 +23,9 @@ from urllib.parse import urlparse
 import webbrowser
 import requests
 
-VERSION = '1.4.5'
+VERSION = '1.4.6'
 FLAT_LAYOUT = 'Suoraan tallennuskansioon'
+BATCH_LAYOUT = '50 kappaleen kansiot'
 REPOSITORY = 'Walleyfire/Albumilataaja'
 BASE = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
 TOOLS = BASE / 'tools'
@@ -50,7 +51,7 @@ def album_folder(title,year,layout='Vuosi - Albumi'):
     return safe_name((year+' - ' if year else '')+title)
 
 def download_folder(root,artist,title,year,layout):
-    if layout==FLAT_LAYOUT: return Path(root)
+    if layout in (FLAT_LAYOUT,BATCH_LAYOUT): return Path(root)
     return Path(root)/safe_name(artist)/album_folder(title,year,layout)
 
 def download_workers(value):
@@ -90,11 +91,12 @@ def spotify_url(value):
 
 def spot_command(url, root, fmt,layout='Vuosi - Albumi',cookie_file='',workers=1):
     album='{album}, {year}' if layout=='Albumi, Vuosi' else '{year} - {album}'
-    flat=layout==FLAT_LAYOUT
+    flat=layout in (FLAT_LAYOUT,BATCH_LAYOUT)
     output=root/'{artists} - {title}.{output-ext}' if flat else root/'{album-artist}'/album/'{artists} - {title}.{output-ext}'
     archive=root/(('.spotdl-archive-direct-' if flat else '.spotdl-archive-')+fmt+'.txt')
     urls=[spotify_url(value) for value in url] if isinstance(url,(list,tuple)) else [spotify_url(url)]
     return [str(TOOLS/'spotdl.exe'), 'download', *urls, '--headless',
+            *(['--albumilataaja-folders-of-50'] if layout==BATCH_LAYOUT else []),
             *(['--cookie-file',validate_cookie_file(cookie_file)] if cookie_file else []),
             '--skip-album-art','--lyrics', '--ffmpeg', str(TOOLS/'ffmpeg.exe'), '--format', fmt, '--threads', str(download_workers(workers)),
             '--output', str(output),
@@ -419,7 +421,7 @@ class App(ctk.CTk):
                     entries=info.get('entries') or []
                     if not year and entries:year=(entries[0] or {}).get('release_year') or (entries[0] or {}).get('release_date')
                     folder=download_folder(root,owner,name,year,layout); folder.mkdir(parents=True,exist_ok=True)
-                    jobs.append({'command':command(url,folder,fmt),'album':name,'artist':owner or ''})
+                    jobs.append({'command':command(url,folder,fmt),'album':name,'artist':owner or '', 'batch_size':50 if layout==BATCH_LAYOUT else None})
                     self.emit('status',f'Valmistellaan latausjonoa: {number}/{len(items)} • {name}')
                 except Exception as e:
                     self.emit('download_row',{'id':f'youtube:prepare:{number}','title':item.get('title') or item.get('url') or 'Julkaisu','source':'YouTube','stage':'error','error':str(e)})

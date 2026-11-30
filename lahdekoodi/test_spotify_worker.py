@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import threading
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,6 +11,16 @@ import spotify_worker as worker
 
 
 class SpotifyWorkerTests(unittest.TestCase):
+    def test_grouping_flag_is_removed_before_upstream_argument_parsing(self):
+        try:import spotdl
+        except ImportError:self.skipTest('spotDL worker dependency not installed')
+        args=['spotdl.exe','download','https://open.spotify.com/track/123','--albumilataaja-folders-of-50','--threads','5']
+        seen=[]
+        with patch.object(sys,'argv',args),patch.object(worker,'FOLDER_BATCH_SIZE',None),patch.object(worker,'install_audio_bridge'),patch.object(spotdl,'console_entry_point',side_effect=lambda:seen.extend(sys.argv)):
+            worker.main()
+            self.assertEqual(worker.FOLDER_BATCH_SIZE,50)
+            self.assertNotIn('--albumilataaja-folders-of-50',seen)
+            self.assertIn('https://open.spotify.com/track/123',seen)
     def test_parallel_providers_keep_separate_audio_and_cookie_workspaces(self):
         try:
             from spotdl.providers.audio.base import AudioProvider

@@ -81,6 +81,17 @@ Musiikki/
 └── Ava Max - Ghost.flac
 ```
 
+Valitse **Kansiomuoto → 50 kappaleen kansiot**, kun haluat tallennuskansion alle numeroidut kansiot:
+
+```text
+Musiikki/
+├── 001/  (enintään 50 musiikkitiedostoa)
+├── 002/  (seuraavat 50)
+└── 003/  (loput)
+```
+
+Vaihtoehto toimii YouTube- ja Spotify-lähteillä sekä kaikilla tiedostomuodoilla. Uudet lataukset täyttävät ensin ensimmäisen vajaan numeroidun kansion. Musiikkitiedostot lasketaan yhteen tiedostomuodosta riippumatta; kansikuvat, lokit ja väliaikaistiedostot eivät kuluta paikkoja. Jaottelu tehdään tiedostojen valmistumisjärjestyksessä, joten rinnakkaislatauksessa kansiot eivät välttämättä seuraa soittolistan alkuperäistä järjestystä. Vain valmiit tiedostot vievät paikan. Jatkaminen käyttää samaa kansiomuotoa ja huomioi jo tallennetut tiedostot. Aiemmin ladattuja tiedostoja ei siirretä; suoran tallennuksen lataushistoriaa käytetään myös tässä tilassa, joten jo ladattuja kappaleita ei ladata uudelleen vain kansiomuodon vaihdon vuoksi. Kansion 50 tiedoston raja on suojattu myös rinnakkaisten latausten ja useiden sovellusprosessien välillä.
+
 Valitse **Suoraan tallennuskansioon**, kun haluat kappaleet valitsemaasi kansioon ilman artisti- tai albumialikansioita. Esimerkiksi tallennuskansio `D:\Musiikki` tarkoittaa, että kappaleet tulevat suoraan siihen.
 
 Uudet musiikkitiedostot nimetään **Artisti - Kappale.flac** -muotoon (tai valitun tiedostomuodon päätteellä). Alun kappalenumerot sekä YouTube- ja Spotify-tunnisteet jätetään pois. Nimistä poistetaan esitystapamerkinnät, kuten **Official Video**, **Official Audio** ja **HD**. Remix-, live- ja remaster-version nimi säilytetään, jotta eri versiot erottuvat toisistaan.
@@ -169,4 +180,4 @@ Lähdekoodi on `lahdekoodi/`-kansiossa. Rakentaminen vaatii Windowsin, Python 3.
 
 Skripti asentaa Python-riippuvuudet, ajaa testit, lataa lukitut taustatyökalut ja tarkistaa niiden SHA-256:t. Se rakentaa taustatyökalut, sovelluksen, asentajan, portable-paketin ja tarkistussummat `dist/`-kansioon. Rakennuksessa käytetyt työkalut ovat tiedostossa `lahdekoodi/tools-lock.json`. Kolmansien osapuolten lisenssit ja lähteet on kuvattu tiedostossa [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.6`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.
+Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.7`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.

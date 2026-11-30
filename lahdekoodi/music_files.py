@@ -6,9 +6,12 @@ import re
 import shutil
 import tempfile
 import threading
+import time
+from contextlib import contextmanager
 
 PUBLISH_LOCK=threading.RLock()
 PROMO=re.compile(r'(?i)\b(?:official\s+(?:(?:music|lyric)\s+)?(?:video|audio|visuali[sz]er)|official|(?:music|lyrics?)\s+video|visuali[sz]er|lyrics?|full\s*hd|hd|hq|[48]k|(?:720|1080|1440|2160)p|full)\b')
+AUDIO_SUFFIXES={'.flac','.mp3','.m4a','.opus','.ogg','.wav','.aac','.wma','.aiff','.aif','.alac','.m4b','.ape'}
 
 
 def clean_title(value):
@@ -97,10 +100,53 @@ def filename_base(artist,title,limit=170):
     return text[:limit].rstrip(' .') or 'Tuntematon artisti - Tuntematon kappale'
 
 
-def publish_music(source,folder,title,artists,genres=None):
+@contextmanager
+def batch_lock(root):
+    # A process lock also protects a folder shared by two app instances.
+    with (root/'.albumilataaja-folders.lock').open('a+b') as lock:
+        if os.name=='nt':
+            import msvcrt
+            if lock.seek(0,2)==0:lock.write(b'\0');lock.flush()
+            while True:
+                lock.seek(0)
+                try:msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1);break
+                except OSError as error:
+                    if error.errno not in (errno.EACCES,errno.EAGAIN,errno.EDEADLK):raise
+                    time.sleep(.1)
+            try:yield
+            finally:lock.seek(0);msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            try:yield
+            finally:fcntl.flock(lock,fcntl.LOCK_UN)
+
+
+def batch_folder(root,size):
+    number=1
+    while True:
+        folder=root/f'{number:03d}'
+        if folder.is_symlink() or folder.is_junction() or (folder.exists() and not folder.is_dir()):
+            number+=1;continue
+        count=sum(1 for path in folder.iterdir() if path.is_file() and path.suffix.lower() in AUDIO_SUFFIXES) if folder.exists() else 0
+        if count<size:return folder
+        number+=1
+
+
+def publish_music(source,folder,title,artists,genres=None,batch_size=None):
     """Tag privately, then publish a complete file without replacing existing music."""
     source=Path(source);folder=Path(folder).resolve();folder.mkdir(parents=True,exist_ok=True)
+    if batch_size is not None and batch_size!=50:raise ValueError('Kansioon voi ryhmitellä 50 kappaletta.')
     write_music_tags(source,title,artists,genres)
+    if batch_size:
+        # Hold the lock through final publication: concurrent files must not
+        # all observe the same last free place in a numbered folder.
+        with PUBLISH_LOCK,batch_lock(folder):return publish_tagged(source,batch_folder(folder,batch_size),title,artists)
+    return publish_tagged(source,folder,title,artists)
+
+
+def publish_tagged(source,folder,title,artists):
+    folder.mkdir(parents=True,exist_ok=True)
     base=filename_base(', '.join(artists),title)
     with tempfile.NamedTemporaryFile(prefix='.albumilataaja-',suffix='.part',dir=folder,delete=False) as output:
         temporary=Path(output.name)
