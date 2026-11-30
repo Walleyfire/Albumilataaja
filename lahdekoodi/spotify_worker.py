@@ -4,6 +4,7 @@ Keep this in a separate process: spotDL still owns matching, album paths,
 conversion, tags and archives. Only its embedded yt-dlp is replaced.
 """
 import json
+import asyncio
 from contextvars import ContextVar
 import os
 from pathlib import Path
@@ -16,11 +17,13 @@ from youtube_session import isolated_cookie_arguments
 from queue_progress import PARALLEL_PROGRESS
 from download_rows import row_event
 from music_files import spotify_identity,publish_music
+from genre_lookup import GenreLookup
 
 TRACK_WORKSPACE=ContextVar('spotify_track_workspace',default=None)
 TRACK_ROW=ContextVar('spotify_track_row',default=None)
 TRACK_OUTPUT=ContextVar('spotify_track_output',default=None)
 PROGRESS_LOCK=threading.RLock()
+GENRE_LOOKUP=GenreLookup(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'Albumilataaja'/'genre-cache.json')
 
 
 def song_row(song):
@@ -166,7 +169,10 @@ def install_audio_bridge():
                             if not source.is_relative_to(Path(temporary).resolve()) or context['folder'] is None:
                                 raise ValueError('Latauksen väliaikaista tiedostoa ei voitu vahvistaa.')
                             title,artists=spotify_identity(result[0])
-                            destination=publish_music(source,context['folder'],title,artists,getattr(result[0],'genres',None))
+                            genres,genre_source=await asyncio.to_thread(GENRE_LOOKUP.resolve,result[0])
+                            if genres:print('Tyylilaji: '+', '.join(genres)+' ('+genre_source+') — '+', '.join(artists)+' - '+title,flush=True)
+                            else:print(('Tyylilajin hakupalvelu ei ole saatavilla: ' if genre_source=='unavailable' else 'Tyylilajia ei löytynyt luotettavasti: ')+', '.join(artists)+' - '+title,flush=True)
+                            destination=publish_music(source,context['folder'],title,artists,genres)
                             result=(result[0],destination)
                         except Exception as error:
                             failed=True;emit_row(record,stage='error',error=str(error))
