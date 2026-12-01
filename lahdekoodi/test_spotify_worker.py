@@ -11,12 +11,21 @@ import spotify_worker as worker
 
 
 class SpotifyWorkerTests(unittest.TestCase):
+    def test_genre_flag_enables_fifty_file_folders_and_is_not_passed_upstream(self):
+        try:import spotdl
+        except ImportError:self.skipTest('spotDL worker dependency not installed')
+        args=['spotdl.exe','download','https://open.spotify.com/track/123','--albumilataaja-genre-folders']
+        seen=[]
+        with patch.object(sys,'argv',args),patch.object(worker,'FOLDER_BATCH_SIZE',None),patch.object(worker,'GENRE_FOLDERS',False),patch.object(worker,'install_audio_bridge'),patch.object(spotdl,'console_entry_point',side_effect=lambda:seen.extend(sys.argv)):
+            worker.main()
+            self.assertTrue(worker.GENRE_FOLDERS);self.assertEqual(worker.FOLDER_BATCH_SIZE,50)
+            self.assertNotIn('--albumilataaja-genre-folders',seen)
     def test_grouping_flag_is_removed_before_upstream_argument_parsing(self):
         try:import spotdl
         except ImportError:self.skipTest('spotDL worker dependency not installed')
         args=['spotdl.exe','download','https://open.spotify.com/track/123','--albumilataaja-folders-of-50','--threads','5']
         seen=[]
-        with patch.object(sys,'argv',args),patch.object(worker,'FOLDER_BATCH_SIZE',None),patch.object(worker,'install_audio_bridge'),patch.object(spotdl,'console_entry_point',side_effect=lambda:seen.extend(sys.argv)):
+        with patch.object(sys,'argv',args),patch.object(worker,'FOLDER_BATCH_SIZE',None),patch.object(worker,'GENRE_FOLDERS',False),patch.object(worker,'install_audio_bridge'),patch.object(spotdl,'console_entry_point',side_effect=lambda:seen.extend(sys.argv)):
             worker.main()
             self.assertEqual(worker.FOLDER_BATCH_SIZE,50)
             self.assertNotIn('--albumilataaja-folders-of-50',seen)

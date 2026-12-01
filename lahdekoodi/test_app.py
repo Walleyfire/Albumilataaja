@@ -8,6 +8,14 @@ from types import SimpleNamespace
 from unittest.mock import patch, Mock
 
 class AppTests(unittest.TestCase):
+    def test_genre_fifty_file_layout_enables_both_spotify_options_without_album_subfolders(self):
+        root=Path(tempfile.gettempdir())/'Music';url='https://open.spotify.com/album/123'
+        self.assertEqual(app.download_folder(root,'Artist','Album',2026,app.GENRE_BATCH_LAYOUT),root)
+        args=app.spot_command(url,root,'flac',app.GENRE_BATCH_LAYOUT)
+        self.assertIn('--albumilataaja-folders-of-50',args)
+        self.assertIn('--albumilataaja-genre-folders',args)
+        self.assertEqual(Path(args[args.index('--output')+1]).parent,root)
+        self.assertNotIn('--albumilataaja-genre-folders',app.spot_command(url,root,'flac',app.BATCH_LAYOUT))
     def test_fifty_file_layout_targets_root_and_enables_spotify_worker_grouping(self):
         root=Path(tempfile.gettempdir())/'Music';url='https://open.spotify.com/album/123'
         self.assertEqual(app.download_folder(root,'Artist','Album',2026,app.BATCH_LAYOUT),root)

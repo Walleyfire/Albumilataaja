@@ -24,6 +24,7 @@ TRACK_ROW=ContextVar('spotify_track_row',default=None)
 TRACK_OUTPUT=ContextVar('spotify_track_output',default=None)
 PROGRESS_LOCK=threading.RLock()
 FOLDER_BATCH_SIZE=None
+GENRE_FOLDERS=False
 GENRE_LOOKUP=GenreLookup(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'Albumilataaja'/'genre-cache.json')
 
 
@@ -173,7 +174,7 @@ def install_audio_bridge():
                             genres,genre_source=await asyncio.to_thread(GENRE_LOOKUP.resolve,result[0])
                             if genres:print('Tyylilaji: '+', '.join(genres)+' ('+genre_source+') — '+', '.join(artists)+' - '+title,flush=True)
                             else:print(('Tyylilajin hakupalvelu ei ole saatavilla: ' if genre_source=='unavailable' else 'Tyylilajia ei löytynyt luotettavasti: ')+', '.join(artists)+' - '+title,flush=True)
-                            destination=publish_music(source,context['folder'],title,artists,genres,batch_size=FOLDER_BATCH_SIZE)
+                            destination=publish_music(source,context['folder'],title,artists,genres,batch_size=FOLDER_BATCH_SIZE,genre_folders=GENRE_FOLDERS)
                             result=(result[0],destination)
                         except Exception as error:
                             failed=True;emit_row(record,stage='error',error=str(error))
@@ -210,9 +211,10 @@ def install_audio_bridge():
 
 
 def main():
-    global FOLDER_BATCH_SIZE
-    FOLDER_BATCH_SIZE=50 if '--albumilataaja-folders-of-50' in sys.argv else None
-    sys.argv=[value for value in sys.argv if value!='--albumilataaja-folders-of-50']
+    global FOLDER_BATCH_SIZE,GENRE_FOLDERS
+    GENRE_FOLDERS='--albumilataaja-genre-folders' in sys.argv
+    FOLDER_BATCH_SIZE=50 if GENRE_FOLDERS or '--albumilataaja-folders-of-50' in sys.argv else None
+    sys.argv=[value for value in sys.argv if value not in ('--albumilataaja-folders-of-50','--albumilataaja-genre-folders')]
     install_audio_bridge()
     if sys.argv[1:]==['--self-test']:
         from spotdl.download.downloader import Downloader

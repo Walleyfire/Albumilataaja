@@ -133,15 +133,29 @@ def batch_folder(root,size):
         number+=1
 
 
-def publish_music(source,folder,title,artists,genres=None,batch_size=None):
+def genre_folder_name(genres):
+    values=clean_genres(genres)
+    name=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',values[0] if values else '').strip(' .')[:80].rstrip(' .')
+    if not name:return 'Tuntematon genre'
+    if name.upper().split('.')[0] in {'CON','PRN','AUX','NUL',*('COM'+str(i) for i in range(1,10)),*('LPT'+str(i) for i in range(1,10))}:name='_'+name
+    return name
+
+
+def publish_music(source,folder,title,artists,genres=None,batch_size=None,genre_folders=False):
     """Tag privately, then publish a complete file without replacing existing music."""
     source=Path(source);folder=Path(folder).resolve();folder.mkdir(parents=True,exist_ok=True)
+    if genre_folders and batch_size is None:batch_size=50
     if batch_size is not None and batch_size!=50:raise ValueError('Kansioon voi ryhmitellä 50 kappaletta.')
     write_music_tags(source,title,artists,genres)
     if batch_size:
         # Hold the lock through final publication: concurrent files must not
         # all observe the same last free place in a numbered folder.
-        with PUBLISH_LOCK,batch_lock(folder):return publish_tagged(source,batch_folder(folder,batch_size),title,artists)
+        with PUBLISH_LOCK:
+            if genre_folders:
+                candidate=folder/genre_folder_name(genres)
+                if candidate.is_symlink() or candidate.is_junction() or candidate.resolve().parent!=folder:raise ValueError('Genrekansio ei saa olla linkki toiseen kansioon.')
+                folder=candidate;folder.mkdir(parents=True,exist_ok=True)
+            with batch_lock(folder):return publish_tagged(source,batch_folder(folder,batch_size),title,artists)
     return publish_tagged(source,folder,title,artists)
 
 

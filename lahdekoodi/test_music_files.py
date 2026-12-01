@@ -6,7 +6,7 @@ import wave
 import subprocess
 import sys
 from unittest.mock import patch
-from music_files import youtube_identity,youtube_genres,clean_genres,clean_title,publish_music
+from music_files import youtube_identity,youtube_genres,clean_genres,clean_title,publish_music,genre_folder_name
 from youtube_parallel import finalize_download
 import json
 import app
@@ -15,6 +15,34 @@ from mutagen.id3 import TIT2,TPE1,TXXX,TALB
 
 
 class MusicFileTests(unittest.TestCase):
+    def test_genre_folders_have_independent_fifty_file_limits_and_preserve_multiple_genres(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();jobs=[]
+            for number in range(104):
+                source=root/(str(number)+'.wav');self.audio(source)
+                genres=['Rock','Alternative Rock'] if number<52 else (['Pop'] if number<103 else [])
+                jobs.append((source,genres))
+            with ThreadPoolExecutor(max_workers=20) as pool:
+                files=list(pool.map(lambda item:publish_music(item[0],root/'music','Song '+item[0].stem,['Artist'],item[1],genre_folders=True),jobs))
+            expected={'Rock':{'001':50,'002':2},'Pop':{'001':50,'002':1},'Tuntematon genre':{'001':1}}
+            for genre,folders in expected.items():
+                self.assertEqual({folder.name:len(list(folder.glob('*.wav'))) for folder in (root/'music'/genre).iterdir() if folder.is_dir()},folders)
+            self.assertEqual(len(set(files)),104)
+            self.assertEqual(WAVE(files[0]).tags['TCON'].text,['Rock','Alternative Rock'])
+            self.assertEqual(files[0].parent.parent.name,'Rock')
+            self.assertNotIn('TCON',WAVE(files[-1]).tags)
+    def test_genre_folder_names_are_safe_without_changing_the_genre_tag(self):
+        self.assertEqual(genre_folder_name(['R&B/Soul']),'R&B_Soul')
+        self.assertEqual(genre_folder_name([]),'Tuntematon genre')
+        self.assertEqual(genre_folder_name(['CON']),'_CON')
+        for value in ['../../Rock','C:\\elsewhere','..','A/B','Rock: Pop','NUL','COM1']:
+            name=genre_folder_name([value]);self.assertEqual(Path(name).name,name)
+            self.assertNotIn('/',name);self.assertNotIn('\\',name);self.assertNotIn(name,['.','..',''])
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();source=root/'input.wav';self.audio(source)
+            file=publish_music(source,root/'music','Song',['Artist'],['R&B/Soul'],genre_folders=True)
+            self.assertEqual(file.parent,root/'music'/'R&B_Soul'/'001')
+            self.assertEqual(WAVE(file).tags['TCON'].text,['R&B/Soul'])
     def test_numbered_folders_have_at_most_fifty_files_under_twenty_parallel_downloads(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory).resolve();sources=[]
@@ -39,22 +67,24 @@ class MusicFileTests(unittest.TestCase):
             self.assertEqual(second,root/'music'/'002'/'Artist - Song.wav')
             self.assertEqual(old.read_bytes(),b'original user file')
     def test_fifty_file_limit_is_shared_across_worker_processes(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory).resolve();fixture=root/'fixture.wav';self.audio(fixture)
-            script="""import sys,shutil
+        for mode in ('plain','genre'):
+            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as directory:
+                root=Path(directory).resolve();fixture=root/'fixture.wav';self.audio(fixture)
+                script="""import sys,shutil
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 from music_files import publish_music
 root=Path(sys.argv[2]);number=sys.argv[3]
 for i in range(18):
  source=root/(number+'-'+str(i)+'.wav');shutil.copyfile(root/'fixture.wav',source)
- publish_music(source,root/'music','Song '+number+' '+str(i),['Artist'],batch_size=50)
+ publish_music(source,root/'music','Song '+number+' '+str(i),['Artist'],['Rock'],batch_size=50,genre_folders=sys.argv[4]=='genre')
 """
-            processes=[subprocess.Popen([sys.executable,'-c',script,str(Path(__file__).parent),str(root),str(number)],stdout=subprocess.PIPE,stderr=subprocess.PIPE) for number in range(3)]
-            for process in processes:
-                out,error=process.communicate(timeout=30);self.assertEqual(process.returncode,0,error.decode(errors='replace'))
-            self.assertEqual(len(list((root/'music'/'001').glob('*.wav'))),50)
-            self.assertEqual(len(list((root/'music'/'002').glob('*.wav'))),4)
+                processes=[subprocess.Popen([sys.executable,'-c',script,str(Path(__file__).parent),str(root),str(number),mode],stdout=subprocess.PIPE,stderr=subprocess.PIPE) for number in range(3)]
+                for process in processes:
+                    out,error=process.communicate(timeout=30);self.assertEqual(process.returncode,0,error.decode(errors='replace'))
+                destination=root/'music'/'Rock' if mode=='genre' else root/'music'
+                self.assertEqual(len(list((destination/'001').glob('*.wav'))),50)
+                self.assertEqual(len(list((destination/'002').glob('*.wav'))),4)
     def test_genres_are_normalized_and_video_categories_are_not_used(self):
         self.assertEqual(clean_genres([' Rock ','rock','Alternative  Rock','',None,42]),['Rock','Alternative Rock'])
         self.assertEqual(clean_genres('R&B/Soul'),['R&B/Soul'])
