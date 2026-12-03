@@ -72,6 +72,20 @@ def youtube_genres(info):
     return clean_genres(info.get('genres')) or clean_genres(info.get('genre'))
 
 
+def music_genres(values,title='',album=''):
+    genres=clean_genres(values)
+    title=str(title or '');album=str(album or '')
+    christmas=re.compile(r'(?i)\b(?:christmas\w*|xmas\w*|joulu\w*|no[eë]l|navidad|weihnacht\w*)\b')
+    base=re.sub(r'\([^)]*\)|\[[^]]*\]','',title)
+    key=''.join(c for c in base.casefold() if c.isalnum())
+    carols={'jinglebells','silentnight','stillenacht','letitsnow','letitsnowletitsnowletitsnow',
+            'deckthehalls','thelittledrummerboy','littledrummerboy','heitonttuukothyppikää',
+            'heinillähärkienkaukalon','enetsivaltaaloistoa'}
+    if any(christmas.search(value) for value in [title,album,*genres]) or key in carols:
+        return clean_genres(['Joulumusiikki',*genres])
+    return genres
+
+
 def write_music_tags(path,title,artists,genres=None):
     from mutagen import File
     from mutagen.id3 import ID3,TIT2,TPE1,TCON
@@ -141,11 +155,12 @@ def genre_folder_name(genres):
     return name
 
 
-def publish_music(source,folder,title,artists,genres=None,batch_size=None,genre_folders=False):
+def publish_music(source,folder,title,artists,genres=None,batch_size=None,genre_folders=False,album=''):
     """Tag privately, then publish a complete file without replacing existing music."""
     source=Path(source);folder=Path(folder).resolve();folder.mkdir(parents=True,exist_ok=True)
     if genre_folders and batch_size is None:batch_size=50
     if batch_size is not None and batch_size!=50:raise ValueError('Kansioon voi ryhmitellä 50 kappaletta.')
+    genres=music_genres(genres,title,album)
     write_music_tags(source,title,artists,genres)
     if batch_size:
         # Hold the lock through final publication: concurrent files must not

@@ -121,6 +121,8 @@ Musiikki viimeistellään väliaikaisessa kansiossa ja siirretään tallennuskan
 
 Kansiomuodon vaihtaminen koskee seuraavia latauksia. Aiemmin ladattuja tiedostoja ei siirretä. YouTube-linkkien albumikansiot perustuvat saatavilla oleviin kanava-, soittolista- ja julkaisutietoihin. **Avaa kansio** näyttää valitun tallennuskansion.
 
+Joulumusiikki saa ensisijaiseksi genreksi **Joulumusiikki**, jolloin genrejaossa käytetään kansioita **Joulumusiikki/001**, **Joulumusiikki/002** jne. Tunnistus perustuu kappaleen oikeaan nimeen, albumin nimeen tai genreihin (esim. Christmas, Xmas, joulu), sekä rajattuun tunnettujen joululaulujen nimilistaan. Muut genret säilyvät metatiedoissa. Pelkkää yleistä **Holiday**-genreä, artistin nimeä tai soittolistan otsikkoa ei tulkita joulumusiikiksi. Puutteellisista metatiedoista kaikkia joulukappaleita ei välttämättä tunnisteta.
+
 ## Tiedostomuoto
 
 Valittavana ovat **FLAC**, **Opus**, **MP3** ja **M4A**. Muoto tallennetaan asetuksiin, ja eri muodoilla on omat lataushistoriansa.
@@ -132,9 +134,9 @@ Valittavana ovat **FLAC**, **Opus**, **MP3** ja **M4A**. Muoto tallennetaan aset
 1. Paina yläreunasta **Työkalujen päivitykset**.
 2. Sovellus tarkistaa viralliset GitHub-julkaisut ja näyttää asennetun sekä saatavilla olevan version.
 3. Valitse päivitettävät työkalut ja paina **Päivitä valitut**. Asennus on mahdollista latausten ollessa pysähdyksissä.
-4. Odota valmistumisilmoitusta. Päivitetyt työkalut ovat käytössä seuraavassa latauksessa; sovellusta ei tarvitse käynnistää uudelleen.
+4. Odota valmistumisilmoitusta. Pelkät työkalupäivitykset eivät vaadi uudelleenkäynnistystä. Jos valitsit myös **Albumilataajan**, sovellus päivitetään työkalujen jälkeen ja käynnistetään uudelleen.
 
-**yt-dlp**, **Deno** ja **FFmpeg / ffprobe** voidaan päivittää suoraan sovelluksesta. FFmpeg käyttää nimettyä virallista Windows x64 GPL -autobuild-julkaisua. **SpotDL:n** uusin julkaisu tarkistetaan myös, mutta sen mukautettu lataustyökalu päivitetään **Albumilataajan sovelluspäivityksen mukana**. Näin Spotify-puolen yhteinen äänenlataaja ja muut korjaukset säilyvät. Päivitysikkunan **Sovelluspäivitys**-painike tarkistaa Albumilataajan uusimman version.
+**yt-dlp**, **Deno** ja **FFmpeg / ffprobe** voidaan päivittää suoraan sovelluksesta. FFmpeg käyttää nimettyä virallista Windows x64 GPL -autobuild-julkaisua. **SpotDL:n** uusin julkaisu tarkistetaan myös, mutta sen mukautettu lataustyökalu päivitetään **Albumilataajan sovelluspäivityksen mukana**. Näin Spotify-puolen yhteinen äänenlataaja ja muut korjaukset säilyvät. Albumilataaja näkyy saman päivityslistan omalla rivillä.
 
 Paketit ladataan vain työkalujen omista virallisista GitHub-repositorioista. Niiden GitHubin ilmoittama SHA-256 tarkistetaan ja uudet ohjelmat käynnistetään versiotestiä varten ennen asennusta. Ilman tarkistussummaa päivitystä ei asenneta. Jos jokin valittu päivitys epäonnistuu, aiemmat työkalut palautetaan. **Keskeytä** voi perua latausvaiheen ennen asennusta.
 
@@ -142,8 +144,8 @@ Albumilataajan asentaja säilyttää erikseen päivitetyn **yt-dlp:n**, **Denon*
 
 ## Albumilataajan päivitykset
 
-1. Sovellus tarkistaa uusimman vakaan GitHub-julkaisun käynnistyessään. Voit tarkistaa myös painikkeella **Tarkista päivitykset**.
-2. Voit hyväksyä tai kieltäytyä päivityksestä. Kieltäytyessä nykyinen sovellus jää käyttöön; seuraava käynnistys tarkistaa päivitykset uudelleen.
+1. Avaa **Työkalujen päivitykset**. Sovelluspäivitykset tarkistetaan vain tämän ikkunan kautta; käynnistyksessä ei tehdä automaattista tarkistusta.
+2. **Albumilataaja**-rivi näyttää asennetun version, saatavilla olevan version ja päivityksen tilan. Valitse rivi ja paina **Päivitä valitut**. Voit jättää sovelluksen päivittämättä poistamalla sen valinnan ja päivittää vain työkalut.
 3. Asentajan SHA-256 varmistetaan julkaisun **SHA256SUMS.txt**-tiedostosta ennen avaamista.
 4. Hyväksytty päivitys asentuu samaan sovelluskansioon, näyttää asennuksen etenemisen ja käynnistää sovelluksen uudelleen. Musiikkikansio ja asetukset säilyvät.
 
@@ -195,4 +197,4 @@ Lähdekoodi on `lahdekoodi/`-kansiossa. Rakentaminen vaatii Windowsin, Python 3.
 
 Skripti asentaa Python-riippuvuudet, ajaa testit, lataa lukitut taustatyökalut ja tarkistaa niiden SHA-256:t. Se rakentaa taustatyökalut, sovelluksen, asentajan, portable-paketin ja tarkistussummat `dist/`-kansioon. Rakennuksessa käytetyt työkalut ovat tiedostossa `lahdekoodi/tools-lock.json`. Kolmansien osapuolten lisenssit ja lähteet on kuvattu tiedostossa [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.9`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.
+Uutta versiota varten päivitä `VERSION` tiedostossa `lahdekoodi/app.py` ja julkaise vastaava Git-tagi, esimerkiksi seuraavana korjauspäivityksenä `v1.4.10`. GitHub Actions testaa ja paketoi sovelluksen sekä julkaisee asentajan, portable-paketin ja tarkistussummat. Pysyvä AppId mahdollistaa päivityksen nykyisen asennuksen paikalle.

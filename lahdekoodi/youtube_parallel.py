@@ -39,7 +39,7 @@ def finalize_download(temporary,task,filename):
     title,artists=youtube_identity(info,task.get('artist',''),task.get('title',''))
     task['title']=title;task['artist']=', '.join(artists)
     destination=Path(task['command'][task['command'].index('-P')+1])
-    return str(publish_music(source,destination,title,artists,youtube_genres(info),batch_size=task.get('batch_size'),genre_folders=task.get('genre_folders',False)))
+    return str(publish_music(source,destination,title,artists,youtube_genres(info),batch_size=task.get('batch_size'),genre_folders=task.get('genre_folders',False),album=info.get('album') or ''))
 
 
 class Batch:

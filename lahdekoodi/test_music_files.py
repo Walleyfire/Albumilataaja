@@ -6,7 +6,7 @@ import wave
 import subprocess
 import sys
 from unittest.mock import patch
-from music_files import youtube_identity,youtube_genres,clean_genres,clean_title,publish_music,genre_folder_name
+from music_files import youtube_identity,youtube_genres,clean_genres,clean_title,publish_music,genre_folder_name,music_genres
 from youtube_parallel import finalize_download
 import json
 import app
@@ -15,6 +15,30 @@ from mutagen.id3 import TIT2,TPE1,TXXX,TALB
 
 
 class MusicFileTests(unittest.TestCase):
+    def test_christmas_genre_has_priority_without_removing_original_genres(self):
+        for title,album,genres in [('Last Christmas','Greatest Hits',['Pop']),('Joulumaa','Album',['Pop']),('Song','Christmas Classics',['Rock']),('Song','Album',['Christmas: Pop']),('Silent Night (Live)','Album',['Classical'])]:
+            classified=music_genres(genres,title,album)
+            self.assertEqual(classified[0],'Joulumusiikki')
+            self.assertTrue(all(genre in classified for genre in genres))
+            self.assertEqual(music_genres(classified,title,album),classified)
+        self.assertEqual(music_genres(['Rock'],'Holiday','Ordinary Album'),['Rock'])
+        self.assertEqual(music_genres(['Holiday'],'Song','Ordinary Album'),['Holiday'])
+        self.assertEqual(music_genres(['Pop'],'December','Ordinary Album'),['Pop'])
+    def test_christmas_music_has_its_own_numbered_folder_and_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();source=root/'input.wav';self.audio(source)
+            file=publish_music(source,root/'music','Last Christmas',['Artist'],['Pop'],genre_folders=True)
+            self.assertEqual(file.parent,root/'music'/'Joulumusiikki'/'001')
+            self.assertEqual(WAVE(file).tags['TCON'].text,['Joulumusiikki','Pop'])
+    def test_youtube_christmas_uses_actual_album_metadata_instead_of_playlist_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();stage=root/'stage';stage.mkdir()
+            for video,album,expected in [('A'*11,'Christmas Classics','Joulumusiikki'),('B'*11,None,'Pop')]:
+                source=stage/(video+'.wav');self.audio(source)
+                (stage/(video+'.info.json')).write_text(json.dumps({'title':'Artist - Song','genre':'Pop','album':album}))
+                command=app.command('https://youtu.be/'+video,root/'music','wav')
+                target=finalize_download(stage,{'id':video,'command':command,'genre_folders':True,'album':'Christmas Playlist'},str(source))
+                self.assertEqual(Path(target).parent,root/'music'/expected/'001')
     def test_genre_folders_have_independent_fifty_file_limits_and_preserve_multiple_genres(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory).resolve();jobs=[]

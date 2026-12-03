@@ -1,4 +1,5 @@
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
 import os
@@ -23,7 +24,7 @@ from urllib.parse import urlparse
 import webbrowser
 import requests
 
-VERSION = '1.4.8'
+VERSION = '1.4.9'
 FLAT_LAYOUT = 'Suoraan tallennuskansioon'
 BATCH_LAYOUT = '50 kappaleen kansiot'
 GENRE_BATCH_LAYOUT = 'Genre / 50 kappaletta'
@@ -83,6 +84,22 @@ def version_tuple(value):
     if not re.fullmatch(r'v?\d+\.\d+\.\d+', value):
         raise ValueError('Virheellinen versionumero')
     return tuple(map(int, value.lstrip('v').split('.')))
+
+
+def application_update_row(http=requests):
+    row={'key':'albumilataaja','name':'Albumilataaja','current':VERSION,'latest':'','available':False,'managed':False,'can_update':False,'error':''}
+    try:
+        response=http.get(f'https://api.github.com/repos/{REPOSITORY}/releases/latest',timeout=20)
+        response.raise_for_status();release=response.json()
+        if release.get('draft') or release.get('prerelease'):raise ValueError('Vakaa sovellusjulkaisu puuttuu.')
+        row['latest']=release['tag_name'].lstrip('v')
+        row['available']=version_tuple(release['tag_name'])>version_tuple(VERSION)
+        if row['available']:
+            names={asset['name'] for asset in release.get('assets',[])}
+            if not {'Albumilataaja-Setup.exe','SHA256SUMS.txt'}<=names:raise ValueError('Julkaisusta puuttuu asentaja tai tarkistussumma.')
+        row.update(can_update=row['available'],release=release)
+    except Exception as error:row.update(can_update=False,error='Sovelluspäivityksen tarkistus epäonnistui: '+str(error))
+    return row
 
 def spotify_url(value):
     p = urlparse(value)
@@ -147,7 +164,6 @@ class App(ctk.CTk):
         build_interface(self,settings,preview=PREVIEW)
         self.protocol('WM_DELETE_WINDOW',self.close); self.after(100,self.poll)
         self.source_changed()
-        if not PREVIEW: self.after(1800,lambda:self.check_updates(False))
 
     def emit(self,kind,data): self.events.put((kind,data))
     def reset_download_rows(self,resuming=False):
@@ -198,24 +214,33 @@ class App(ctk.CTk):
         self.tools_dialog.after(200,lambda:dark_titlebar(self.tools_dialog))
     def check_tools(self,dialog):
         dialog.checking()
-        def work():self.emit('tools_checked',(dialog,check_tool_releases(TOOLS)))
+        def work():
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                tools=pool.submit(check_tool_releases,TOOLS);application=pool.submit(application_update_row)
+                rows=[application.result(),*tools.result()]
+            self.emit('tools_checked',(dialog,rows))
         threading.Thread(target=work,daemon=True).start()
     def install_tools(self,dialog):
         if self.busy:dialog.message.configure(text='Työkalupäivitykset voi asentaa latausten valmistuttua.');return
         selected=dialog.selected()
         if not selected:return
+        application=next((row for row in selected if row['key']=='albumilataaja'),None)
+        selected_tools=[row for row in selected if row['key']!='albumilataaja']
         dialog.check.configure(state='disabled');dialog.install.configure(state='disabled')
         def work():
             try:
-                versions=install_tool_releases(selected,TOOLS,self.cancel,lambda text:self.emit('tool_status',(dialog,text)))
+                versions=install_tool_releases(selected_tools,TOOLS,self.cancel,lambda text:self.emit('tool_status',(dialog,text))) if selected_tools else {}
                 rows=[dict(row) for row in dialog.rows]
                 for row in rows:
+                    if row['key'] not in versions:continue
                     row['current']=versions[row['key']];row['available']=newer(row['latest'],row['current'])
                     row['can_update']=row['available'] and not row['managed'] and not row['error']
-                self.emit('tools_updated',(dialog,rows));self.emit('status','Valitut työkalut on päivitetty. Uudelleenkäynnistystä ei tarvita.')
+                self.emit('tools_updated',(dialog,rows))
+                if application and not self.cancel.is_set():self.install_application_update(application['release'])
+                else:self.emit('status','Valitut työkalut on päivitetty. Uudelleenkäynnistystä ei tarvita.')
             except Exception as error:
                 self.emit('tools_failed',(dialog,str(error)))
-                if self.cancel.is_set():self.emit('status','Työkalupäivitys keskeytetty.')
+                if self.cancel.is_set():self.emit('status','Päivitys keskeytetty.')
                 else:raise
         self.run_job(work)
     def toggle_console(self):
@@ -281,8 +306,6 @@ class App(ctk.CTk):
                     if self.active_download:
                         self.finish_download();rows_changed=True
                     self.set_busy(False)
-                elif kind=='update': self.offer_update(data)
-                elif kind=='current': messagebox.showinfo('Päivitykset','Sovellus on ajan tasalla.')
                 elif kind=='exit_for_update': self.save_settings(); self.destroy(); return
                 elif kind=='youtube_auth': self.status.set('YouTube pyytää kirjautumista tai varmistusta. Jono pysäytetty.'); messagebox.showwarning('YouTube-kirjautuminen',AUTH_HELP)
         except queue.Empty: pass
@@ -511,44 +534,28 @@ class App(ctk.CTk):
     def close(self):
         if self.busy and not messagebox.askyesno('Sulje','Keskeytetäänkö toiminto ja suljetaan sovellus?'): return
         self.stop(); self.save_settings(); self.destroy()
-    def check_updates(self,manual):
-        if PREVIEW:
-            if manual: messagebox.showinfo('Esikatselu','Tämä ulkoasu on paikallinen esikatselu. Sitä ei ole julkaistu päivityksenä.')
-            return
-        def work():
-            try:
-                r=requests.get(f'https://api.github.com/repos/{REPOSITORY}/releases/latest',timeout=20); r.raise_for_status(); release=r.json()
-                if version_tuple(release['tag_name'])>version_tuple(VERSION): self.emit('update',release)
-                elif manual: self.emit('current',None)
-            except Exception as e:
-                if manual: self.emit('error','Päivitysten tarkistus epäonnistui: '+str(e))
-        threading.Thread(target=work,daemon=True).start()
-    def offer_update(self,release):
-        if self.busy: self.log_line('Uusi päivitys on saatavilla. Tarkista päivitykset latausten jälkeen.'); return
-        if not messagebox.askyesno('Päivitys saatavilla','Uusi päivitys on saatavilla. Päivitetäänkö nyt automaattisesti?\n\nKyllä = päivitä ja käynnistä uudelleen.\nEi = jatka nykyisellä sovelluksella.'): return
-        def work():
-            assets={a['name']:a for a in release.get('assets',[])}
-            installer=assets.get('Albumilataaja-Setup.exe'); checks=assets.get('SHA256SUMS.txt')
-            if not installer or not checks: raise ValueError('Julkaisusta puuttuu asentaja tai tarkistussumma.')
-            prefix=f'https://github.com/{REPOSITORY}/releases/download/'
-            if not all(a['browser_download_url'].startswith(prefix) for a in [installer,checks]): raise ValueError('Virheellinen päivitysosoite.')
-            r=requests.get(checks['browser_download_url'],timeout=25); r.raise_for_status()
-            expected=next((line.split()[0] for line in r.text.splitlines() if line.split() and line.split()[-1]=='Albumilataaja-Setup.exe'),None)
-            if not expected or not re.fullmatch('[0-9a-fA-F]{64}',expected): raise ValueError('Tarkistussumma puuttuu.')
-            dest=Path(tempfile.mkdtemp(prefix='Albumilataaja-update-'))/'Albumilataaja-Setup.exe'; h=hashlib.sha256()
-            self.emit('status','Ladataan päivitystä…')
-            with requests.get(installer['browser_download_url'],stream=True,timeout=60) as response:
-                response.raise_for_status()
-                with dest.open('wb') as f:
-                    for block in response.iter_content(1024*1024):
-                        if self.cancel.is_set(): raise RuntimeError('Päivityksen lataus keskeytetty.')
-                        if block: f.write(block); h.update(block)
-            if h.hexdigest()!=expected.lower(): dest.unlink(); raise ValueError('Päivityksen tarkistussumma ei täsmää.')
-            update_environment=os.environ.copy()
-            update_environment['PYINSTALLER_RESET_ENVIRONMENT']='1'
-            subprocess.Popen([str(dest),'/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CLOSEAPPLICATIONS','/UPDATEAPP=1','/DIR='+str(BASE)],creationflags=NO_WINDOW,env=update_environment)
-            self.emit('exit_for_update',None)
-        self.run_job(work)
+    def install_application_update(self,release):
+        assets={a['name']:a for a in release.get('assets',[])}
+        installer=assets.get('Albumilataaja-Setup.exe'); checks=assets.get('SHA256SUMS.txt')
+        if not installer or not checks: raise ValueError('Julkaisusta puuttuu asentaja tai tarkistussumma.')
+        prefix=f'https://github.com/{REPOSITORY}/releases/download/'
+        if not all(a['browser_download_url'].startswith(prefix) for a in [installer,checks]): raise ValueError('Virheellinen päivitysosoite.')
+        r=requests.get(checks['browser_download_url'],timeout=25); r.raise_for_status()
+        expected=next((line.split()[0] for line in r.text.splitlines() if line.split() and line.split()[-1]=='Albumilataaja-Setup.exe'),None)
+        if not expected or not re.fullmatch('[0-9a-fA-F]{64}',expected): raise ValueError('Tarkistussumma puuttuu.')
+        dest=Path(tempfile.mkdtemp(prefix='Albumilataaja-update-'))/'Albumilataaja-Setup.exe'; h=hashlib.sha256()
+        self.emit('status','Ladataan päivitystä…')
+        with requests.get(installer['browser_download_url'],stream=True,timeout=60) as response:
+            response.raise_for_status()
+            with dest.open('wb') as f:
+                for block in response.iter_content(1024*1024):
+                    if self.cancel.is_set(): raise RuntimeError('Päivityksen lataus keskeytetty.')
+                    if block: f.write(block); h.update(block)
+        if h.hexdigest()!=expected.lower(): dest.unlink(); raise ValueError('Päivityksen tarkistussumma ei täsmää.')
+        update_environment=os.environ.copy()
+        update_environment['PYINSTALLER_RESET_ENVIRONMENT']='1'
+        subprocess.Popen([str(dest),'/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CLOSEAPPLICATIONS','/UPDATEAPP=1','/DIR='+str(BASE)],creationflags=NO_WINDOW,env=update_environment)
+        self.emit('exit_for_update',None)
 
 if __name__=='__main__':
     if len(sys.argv)==3 and sys.argv[1]=='--runtime-self-test':

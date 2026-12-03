@@ -80,8 +80,6 @@ def build_interface(app,settings,preview=False):
     brand=frame(header); brand.pack(side='left')
     label(brand,'Albumilataaja',font=('Segoe UI',27,'bold'),text_color=TEXT).pack(anchor='w')
     label(brand,'Oma musiikkikirjastosi',font=('Segoe UI',12)).pack(anchor='w')
-    app.update_button=button(header,'Tarkista päivitykset',lambda:app.check_updates(True),width=166)
-    app.update_button.pack(side='right')
     app.tools_update_button=button(header,'Työkalujen päivitykset',app.open_tools,width=178)
     app.tools_update_button.pack(side='right',padx=(8,10))
     if preview: label(header,'ESIKATSELU',font=('Segoe UI',10,'bold'),fg_color='#202020',corner_radius=9,width=100,height=28,anchor='center').pack(side='right',padx=12)

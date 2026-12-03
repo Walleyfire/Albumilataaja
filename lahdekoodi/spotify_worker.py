@@ -16,7 +16,7 @@ from urllib.parse import urlparse, parse_qs
 from youtube_session import isolated_cookie_arguments
 from queue_progress import PARALLEL_PROGRESS
 from download_rows import row_event
-from music_files import spotify_identity,publish_music
+from music_files import spotify_identity,publish_music,music_genres
 from genre_lookup import GenreLookup
 
 TRACK_WORKSPACE=ContextVar('spotify_track_workspace',default=None)
@@ -172,9 +172,12 @@ def install_audio_bridge():
                                 raise ValueError('Latauksen väliaikaista tiedostoa ei voitu vahvistaa.')
                             title,artists=spotify_identity(result[0])
                             genres,genre_source=await asyncio.to_thread(GENRE_LOOKUP.resolve,result[0])
+                            classified=music_genres(genres,title,getattr(result[0],'album_name','') or '')
+                            if classified!=genres:genre_source=(genre_source+' / ' if genres else '')+'joulutunnistus'
+                            genres=classified
                             if genres:print('Tyylilaji: '+', '.join(genres)+' ('+genre_source+') — '+', '.join(artists)+' - '+title,flush=True)
                             else:print(('Tyylilajin hakupalvelu ei ole saatavilla: ' if genre_source=='unavailable' else 'Tyylilajia ei löytynyt luotettavasti: ')+', '.join(artists)+' - '+title,flush=True)
-                            destination=publish_music(source,context['folder'],title,artists,genres,batch_size=FOLDER_BATCH_SIZE,genre_folders=GENRE_FOLDERS)
+                            destination=publish_music(source,context['folder'],title,artists,genres,batch_size=FOLDER_BATCH_SIZE,genre_folders=GENRE_FOLDERS,album=getattr(result[0],'album_name','') or '')
                             result=(result[0],destination)
                         except Exception as error:
                             failed=True;emit_row(record,stage='error',error=str(error))

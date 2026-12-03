@@ -122,23 +122,24 @@ class AppTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 digest=hashlib.sha256(payload).hexdigest() if valid else '0'*64
                 responses=[Response(digest+'  Albumilataaja-Setup.exe'),Response()]
-                with patch.object(app.messagebox,'askyesno',return_value=True),patch.object(app.requests,'get',side_effect=responses),patch.object(app.tempfile,'mkdtemp',return_value=tmp),patch.object(app.subprocess,'Popen') as launch:
+                with patch.object(app.requests,'get',side_effect=responses),patch.object(app.tempfile,'mkdtemp',return_value=tmp),patch.object(app.subprocess,'Popen') as launch:
                     if valid:
-                        app.App.offer_update(fake,release)
+                        app.App.install_application_update(fake,release)
                         launch.assert_called_once()
                         args=launch.call_args.args[0]
                         self.assertEqual(Path(args[0]).read_bytes(),payload)
                         self.assertIn('/UPDATEAPP=1',args)
                         self.assertEqual(launch.call_args.kwargs['env']['PYINSTALLER_RESET_ENVIRONMENT'],'1')
                     else:
-                        with self.assertRaises(ValueError): app.App.offer_update(fake,release)
+                        with self.assertRaises(ValueError): app.App.install_application_update(fake,release)
                         launch.assert_not_called()
                         self.assertFalse((Path(tmp)/'Albumilataaja-Setup.exe').exists())
 
-    def test_update_can_be_declined(self):
+    def test_unselected_application_update_does_not_download_or_launch(self):
         fake=SimpleNamespace(busy=False)
-        with patch.object(app.messagebox,'askyesno',return_value=False),patch.object(app.requests,'get') as network,patch.object(app.subprocess,'Popen') as launch:
-            app.App.offer_update(fake,{'tag_name':'v9.0.0'})
-            network.assert_not_called(); launch.assert_not_called()
+        dialog=SimpleNamespace(selected=lambda:[])
+        with patch.object(app.requests,'get') as network,patch.object(app.subprocess,'Popen') as launch:
+            app.App.install_tools(fake,dialog)
+        network.assert_not_called();launch.assert_not_called()
 
 if __name__=='__main__': unittest.main()
