@@ -5,3 +5,5 @@ spotapi[websocket,pymongo,redis]==1.2.8
 customtkinter==6.0.0
 spotdl==4.6.0
 mutagen==1.48.1
+yt-dlp==2026.11.23
+pycryptodomex==3.23.0

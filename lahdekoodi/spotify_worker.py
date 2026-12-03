@@ -215,6 +215,9 @@ def install_audio_bridge():
 
 def main():
     global FOLDER_BATCH_SIZE,GENRE_FOLDERS
+    if sys.argv[1:2]==['--import-browser-session']:
+        from browser_session import worker_main
+        worker_main(sys.argv[2]);return
     GENRE_FOLDERS='--albumilataaja-genre-folders' in sys.argv
     FOLDER_BATCH_SIZE=50 if GENRE_FOLDERS or '--albumilataaja-folders-of-50' in sys.argv else None
     sys.argv=[value for value in sys.argv if value not in ('--albumilataaja-folders-of-50','--albumilataaja-genre-folders')]

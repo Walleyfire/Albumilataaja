@@ -102,6 +102,8 @@ def build_interface(app,settings,preview=False):
     app.parallel_combo.pack(side='left')
     button(session,'YouTube-evästeet',app.choose_youtube_cookies,width=145,height=28,font=('Segoe UI',11)).pack(side='right')
     button(session,'Poista valinta',app.clear_youtube_cookies,width=110,height=28,font=('Segoe UI',11)).pack(side='right',padx=8)
+    app.browser_import_button=button(session,'Tuo istunto selaimesta',app.open_browser_session,width=168,height=28,font=('Segoe UI',11))
+    app.browser_import_button.pack(side='right')
 
     link=frame(outer); link.pack(fill='x')
     app.direct=LinkInput(link,height=76,corner_radius=11,fg_color=FIELD,border_color='#303030',border_width=1,

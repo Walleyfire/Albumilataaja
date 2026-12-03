@@ -22,3 +22,5 @@ Worker dependencies include curl_cffi (MIT), cffi (MIT), Pillow (HPND), pycparse
 The desktop interface uses CustomTkinter 6.0.0 (MIT) and darkdetect 0.8.0 (BSD-3-Clause). License texts are included in licenses/.
 
 The Spotify worker delegates YouTube audio extraction to the separate pinned yt-dlp executable. Its build-time Python dependency versions and available license texts are included in `licenses/python-dependencies.txt` in release packages.
+
+The explicit browser-session import runs locally in the Spotify worker using the Python yt-dlp 2026.11.23 cookie reader and pycryptodomex 3.23.0 (BSD/public-domain components). Their supplied notices are included in `licenses/python-dependencies.txt`. Windows DPAPI protects imported sessions for the current Windows user. Browser databases are not modified; only YouTube cookies are retained in the imported session.

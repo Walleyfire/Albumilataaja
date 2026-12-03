@@ -1,4 +1,4 @@
-"""Explicit, user-selected YouTube session files; no browser credential access."""
+"""Explicit YouTube session files and disposable download-engine copies."""
 from pathlib import Path
 from contextlib import contextmanager
 import shutil
@@ -38,5 +38,5 @@ def requires_youtube_auth(line):
 
 AUTH_HELP=('YouTube pyytää kirjautumista tai manuaalista varmistusta. Latausjono pysäytettiin.\n\n'
            'Avaa YouTube itse selaimessa ja tee sen pyytämä varmistus. Jos lataus tarvitsee kirjautumisistunnon, '
-           'valitse sovelluksen YouTube-evästeet-painikkeella itse viemäsi uusi cookies.txt-tiedosto ja paina Jatka jonoa.\n\n'
+           'paina Tuo istunto selaimesta tai valitse YouTube-evästeet-painikkeella uusi cookies.txt-tiedosto. Paina sitten Jatka jonoa.\n\n'
            'Jo valmistuneet kappaleet säilyvät. Evästeet eivät takaa latauksen onnistumista. Älä lähetä evästetiedostoa muille.')

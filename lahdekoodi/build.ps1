@@ -14,10 +14,12 @@ python -m PyInstaller --noconfirm --clean --console --onefile --name youtube-par
 if ($LASTEXITCODE) { throw 'Parallel YouTube worker build failed' }
 & (Join-Path $package 'tools\youtube-parallel.exe') --self-test
 if ($LASTEXITCODE) { throw 'Parallel YouTube worker dependency check failed' }
-python -m PyInstaller --noconfirm --clean --console --onefile --name spotdl --distpath (Join-Path $package 'tools') --workpath (Join-Path $repo 'build-spotify') --specpath (Join-Path $repo 'build-spotify') --collect-all spotdl --collect-all ytmusicapi --collect-all pykakasi --collect-all curl_cffi (Join-Path $source 'spotify_worker.py')
+python -m PyInstaller --noconfirm --clean --console --onefile --name spotdl --distpath (Join-Path $package 'tools') --workpath (Join-Path $repo 'build-spotify') --specpath (Join-Path $repo 'build-spotify') --collect-all spotdl --collect-all ytmusicapi --collect-all pykakasi --collect-all curl_cffi --collect-all Cryptodome (Join-Path $source 'spotify_worker.py')
 if ($LASTEXITCODE) { throw 'Spotify worker build failed' }
 & (Join-Path $package 'tools\spotdl.exe') --self-test
 if ($LASTEXITCODE) { throw 'Spotify worker dependency check failed' }
+python (Join-Path $source 'verify_browser_import.py') (Join-Path $package 'tools\spotdl.exe')
+if ($LASTEXITCODE) { throw 'Frozen browser import check failed' }
 python -m PyInstaller --noconfirm --clean --console --onefile --name catalog --distpath (Join-Path $package 'tools') --workpath (Join-Path $repo 'build-catalog') --specpath (Join-Path $repo 'build-catalog') --collect-all spotapi --collect-all curl_cffi (Join-Path $source 'spotify_catalog.py')
 if ($LASTEXITCODE) { throw 'Catalog worker build failed' }
 & (Join-Path $package 'tools\catalog.exe') --self-test

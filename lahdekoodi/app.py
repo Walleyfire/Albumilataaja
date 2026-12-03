@@ -20,11 +20,13 @@ from download_rows import DownloadRows,parse_row
 from tool_updates import check_updates as check_tool_releases,install_updates as install_tool_releases,newer
 from tool_dialog import ToolDialog
 from youtube_session import validate_cookie_file, requires_youtube_auth, AUTH_HELP, isolated_cookie_arguments
+from browser_session import materialize_session
+from browser_dialog import BrowserSessionDialog
 from urllib.parse import urlparse
 import webbrowser
 import requests
 
-VERSION = '1.4.9'
+VERSION = '1.4.10'
 FLAT_LAYOUT = 'Suoraan tallennuskansioon'
 BATCH_LAYOUT = '50 kappaleen kansiot'
 GENRE_BATCH_LAYOUT = 'Genre / 50 kappaletta'
@@ -35,6 +37,7 @@ STATE = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'Albumilataaja'
 STATE.mkdir(parents=True, exist_ok=True)
 PREVIEW = os.environ.get('ALBUMILATAAJA_PREVIEW') == '1'
 CONFIG = STATE / ('preview-settings.json' if PREVIEW else 'settings.json')
+IMPORTED_SESSION = STATE / ('preview-youtube-session.dpapi' if PREVIEW else 'youtube-session.dpapi')
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 def safe_name(value):
@@ -157,11 +160,13 @@ class App(ctk.CTk):
         self.parallel=tk.StringVar(value=str(download_workers(settings.get('parallel_downloads',2))))
         self.status=tk.StringVar(value='Liitä valitun palvelun linkit, yksi linkki riville.')
         self.cookie_file=tk.StringVar(value=settings.get('youtube_cookie_file',''))
+        self.session_browser=settings.get('session_browser','Opera');self.session_workspace=None
         self.youtube_auth_required=False
         self.download_request=None; self.paused_download=None; self.resume_cookie_selected=False
         self.queue_summary=tk.StringVar(value=''); self.queue_tracker=QueueProgress()
         self.download_rows=DownloadRows(); self.active_download=False; self.download_error=''
         build_interface(self,settings,preview=PREVIEW)
+        self.refresh_cookie_label()
         self.protocol('WM_DELETE_WINDOW',self.close); self.after(100,self.poll)
         self.source_changed()
 
@@ -289,6 +294,7 @@ class App(ctk.CTk):
                 kind,data=self.events.get_nowait()
                 if kind=='log': self.log_line(data)
                 elif kind=='status': self.status.set(data)
+                elif kind=='browser_imported': self.browser_imported(data)
                 elif kind=='download_row': self.download_rows.update(data); rows_changed=True
                 elif kind in ('tools_checked','tools_updated'):
                     dialog,rows=data
@@ -306,7 +312,7 @@ class App(ctk.CTk):
                     if self.active_download:
                         self.finish_download();rows_changed=True
                     self.set_busy(False)
-                elif kind=='exit_for_update': self.save_settings(); self.destroy(); return
+                elif kind=='exit_for_update': self.save_settings(); self.cleanup_session(); self.destroy(); return
                 elif kind=='youtube_auth': self.status.set('YouTube pyytää kirjautumista tai varmistusta. Jono pysäytetty.'); messagebox.showwarning('YouTube-kirjautuminen',AUTH_HELP)
         except queue.Empty: pass
         if rows_changed:self.download_table.render()
@@ -339,7 +345,42 @@ class App(ctk.CTk):
             p=Path(self.destination.get()).expanduser(); p.mkdir(parents=True,exist_ok=True); os.startfile(p)
         except OSError as e: messagebox.showerror('Kansio',str(e))
     def save_settings(self):
-        CONFIG.write_text(json.dumps({'destination':self.destination.get(),'format':self.format.get(),'source':self.source.get(),'layout':self.layout.get(),'parallel_downloads':download_workers(self.parallel.get()),'show_console':self.console_visible,'show_details':self.console_visible,'youtube_cookie_file':self.cookie_file.get()},ensure_ascii=False),encoding='utf-8')
+        CONFIG.write_text(json.dumps({'destination':self.destination.get(),'format':self.format.get(),'source':self.source.get(),'layout':self.layout.get(),'parallel_downloads':download_workers(self.parallel.get()),'show_console':self.console_visible,'show_details':self.console_visible,'youtube_cookie_file':self.cookie_file.get(),'session_browser':self.session_browser},ensure_ascii=False),encoding='utf-8')
+    def open_browser_session(self):
+        if self.busy:return
+        dialog=getattr(self,'browser_dialog',None)
+        if dialog is not None and dialog.winfo_exists():dialog.lift();return
+        self.browser_dialog=BrowserSessionDialog(self)
+    def import_browser_session(self,browser,profile):
+        if self.busy:return
+        def work():
+            self.emit('status','Tuodaan YouTube-istuntoa selaimesta…')
+            with tempfile.TemporaryDirectory(prefix='Albumilataaja-import-') as folder:
+                config=Path(folder)/'import.json'
+                config.write_text(json.dumps({'browser':browser,'profile':profile,'destination':str(IMPORTED_SESSION)}),encoding='utf-8')
+                args=([str(TOOLS/'spotdl.exe'),'--import-browser-session'] if getattr(sys,'frozen',False)
+                      else [sys.executable,str(Path(__file__).with_name('browser_session.py'))])
+                try:output=self.execute([*args,str(config)],capture=True,metadata=True)
+                except Exception:
+                    if self.cancel.is_set():return
+                    raise RuntimeError('Istunnon tuonti epäonnistui. Kokeile selaimen sulkemista tai YouTube-evästeiden tiedostotuontia.') from None
+                if self.cancel.is_set():return
+                try:result=json.loads(output)
+                except (ValueError,TypeError):raise RuntimeError('Istunnon tuonti palautti virheellisen vastauksen.') from None
+                if not result.get('ok'):raise RuntimeError(result.get('error') or 'Istunnon tuonti epäonnistui.')
+                self.emit('browser_imported',browser)
+        self.run_job(work)
+    def browser_imported(self,browser):
+        self.cleanup_session();self.session_browser=browser
+        self.cookie_file.set(str(IMPORTED_SESSION));self.save_settings();self.refresh_cookie_label()
+        self.resume_cookie_selected=self.paused_download is not None
+        self.status.set('YouTube-istunto tuotu: '+browser+'. '+('Paina Jatka jonoa jatkaaksesi kesken jääneitä latauksia.' if self.resume_cookie_selected else 'Istunto on käytössä seuraavassa latauksessa.'))
+    def cleanup_session(self):
+        temporary=getattr(self,'session_workspace',None)
+        if temporary is not None:
+            try:temporary.cleanup()
+            except OSError:pass
+            self.session_workspace=None
     def choose_youtube_cookies(self):
         if self.busy: return
         path=filedialog.askopenfilename(title='Valitse itse viemäsi YouTube cookies.txt',filetypes=[('Netscape-evästeet','*.txt'),('Kaikki tiedostot','*.*')])
@@ -353,14 +394,23 @@ class App(ctk.CTk):
         else:self.status.set('Itse valittu YouTube-istunto otetaan käyttöön seuraavassa latauksessa.')
     def clear_youtube_cookies(self):
         if self.busy: return
+        if self.cookie_file.get()==str(IMPORTED_SESSION):IMPORTED_SESSION.unlink(missing_ok=True)
+        self.cleanup_session()
         self.cookie_file.set(''); self.save_settings(); self.refresh_cookie_label()
         self.resume_cookie_selected=False
-        self.status.set('YouTube-istunnon valinta poistettiin. Alkuperäistä tiedostoa ei poistettu.')
+        self.status.set('YouTube-istunnon valinta poistettiin.')
     def refresh_cookie_label(self):
-        self.cookie_label.configure(text='YouTube-istunto: valittu tiedosto' if self.cookie_file.get() else 'YouTube-istunto: ei käytössä')
+        selected=self.cookie_file.get()
+        self.cookie_label.configure(text=('YouTube-istunto: '+self.session_browser if selected==str(IMPORTED_SESSION) else 'YouTube-istunto: valittu tiedosto') if selected else 'YouTube-istunto: ei käytössä')
     def selected_cookies(self):
-        try: return validate_cookie_file(self.cookie_file.get())
-        except ValueError as error: messagebox.showerror('YouTube-evästeet',str(error)); return None
+        try:
+            source=self.cookie_file.get()
+            if source==str(IMPORTED_SESSION):
+                if self.session_workspace is None:self.session_workspace=tempfile.TemporaryDirectory(prefix='Albumilataaja-session-')
+                source=materialize_session(source,Path(self.session_workspace.name)/'cookies.txt')
+            return validate_cookie_file(source)
+        except (ValueError,OSError):
+            messagebox.showerror('YouTube-istunto','Istuntoa ei voitu avata. Tuo istunto uudelleen selaimesta tai valitse uusi evästetiedosto.');return None
     def download_link(self):
         if self.busy: return
         if self.source.get()=='Spotify (spotDL)':
@@ -533,7 +583,7 @@ class App(ctk.CTk):
         self.status.set('Keskeytetään…')
     def close(self):
         if self.busy and not messagebox.askyesno('Sulje','Keskeytetäänkö toiminto ja suljetaan sovellus?'): return
-        self.stop(); self.save_settings(); self.destroy()
+        self.stop(); self.save_settings(); self.cleanup_session(); self.destroy()
     def install_application_update(self,release):
         assets={a['name']:a for a in release.get('assets',[])}
         installer=assets.get('Albumilataaja-Setup.exe'); checks=assets.get('SHA256SUMS.txt')
